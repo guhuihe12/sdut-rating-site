@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>山理工评分广场后台</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar" aria-label="后台顶部">
+        <div class="brand">
+          <img src="assets/sdut-logo.png" alt="山东理工大学校徽" class="brand-art" />
+          <div>
+            <p class="eyebrow">Private console</p>
+            <h1>内容管理</h1>
+          </div>
+        </div>
+        <a class="ghost-link" href="index.html">返回首页</a>
+      </header>
+
+      <section class="admin-panel" aria-label="收录建议">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Suggestions</p>
+            <h2>收录建议</h2>
+          </div>
+          <span id="adminCount">0 条</span>
+        </div>
+        <p class="panel-note">这个页面以后接入登录后，只对你开放。公开首页不会显示这些后台操作。</p>
+        <div class="submission-list" id="submissionList"></div>
+      </section>
+    </main>
+
+    <script src="admin.js"></script>
+  </body>
+</html>

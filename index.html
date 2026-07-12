@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>山理工评分广场</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar" aria-label="顶部导航">
+        <div class="brand">
+          <img src="assets/sdut-logo.png" alt="山东理工大学校徽" class="brand-art" />
+          <div>
+            <p class="eyebrow">Shandong University of Technology</p>
+            <h1>山理工评分广场</h1>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="primary-btn" id="openAddDialog" type="button">收录建议</button>
+        </div>
+      </header>
+
+      <section class="hero" aria-label="山东理工大学主题背景">
+        <div class="hero-copy">
+          <p class="hero-kicker">山东理工大学学生评价平台</p>
+          <h2>给老师、课程、食堂和校园服务打分</h2>
+          <p class="hero-text">用山理工学生自己的视角记录课堂、校园服务和生活体验，让值得推荐的对象自然浮上来。</p>
+          <div class="hero-chips">
+            <span>杏园湖畔</span>
+            <span>课堂体验</span>
+            <span>校园生活</span>
+            <span>真实打分</span>
+          </div>
+        </div>
+        <div class="hero-panel">
+          <img src="assets/sdut-panorama.jpg" alt="山东理工大学校园全景图" />
+        </div>
+      </section>
+
+      <section class="control-band" aria-label="筛选评分对象">
+        <label class="search-box">
+          <span>搜索</span>
+          <input id="searchInput" type="search" placeholder="老师、课程、食堂、服务..." autocomplete="off" />
+        </label>
+        <label>
+          <span>分类</span>
+          <select id="categoryFilter">
+            <option value="all">全部</option>
+            <option value="老师">老师</option>
+            <option value="课程">课程</option>
+            <option value="食堂">食堂</option>
+            <option value="宿舍">宿舍</option>
+            <option value="社团">社团</option>
+            <option value="服务">服务</option>
+            <option value="其它">其它</option>
+          </select>
+        </label>
+        <label>
+          <span>排序</span>
+          <select id="sortSelect">
+            <option value="hot">热度</option>
+            <option value="score">评分</option>
+            <option value="newest">最新</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="summary-row" aria-label="评分概览">
+        <article>
+          <span id="totalItems">0</span>
+          <p>收录对象</p>
+        </article>
+        <article>
+          <span id="totalReviews">0</span>
+          <p>评价数量</p>
+        </article>
+        <article>
+          <span id="topScore">0.0</span>
+          <p>最高均分</p>
+        </article>
+      </section>
+
+      <section class="content-layout">
+        <section class="list-panel" aria-label="评分对象列表">
+          <div class="section-head">
+            <h2>评分广场</h2>
+            <span id="resultCount">0 条</span>
+          </div>
+          <div class="item-grid" id="itemGrid"></div>
+          <div class="empty-state" id="emptyState" hidden>
+            <strong>没有匹配结果</strong>
+            <p>换个关键词，或者新增一个评分对象。</p>
+          </div>
+        </section>
+
+        <aside class="detail-panel" aria-label="详情与评价">
+          <div id="detailContent"></div>
+        </aside>
+      </section>
+    </main>
+
+    <dialog class="modal" id="itemDialog">
+      <form method="dialog" class="modal-card" id="itemForm">
+        <div class="modal-head">
+          <h2>收录建议</h2>
+          <button class="icon-btn" value="cancel" type="button" id="closeItemDialog" aria-label="关闭">×</button>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span>名称</span>
+            <input id="itemName" name="name" required maxlength="32" placeholder="例如：张老师 / 二食堂麻辣烫" />
+          </label>
+          <label>
+            <span>分类</span>
+            <select id="itemCategory" name="category">
+              <option>老师</option>
+              <option>课程</option>
+              <option>食堂</option>
+              <option>宿舍</option>
+              <option>社团</option>
+              <option>服务</option>
+              <option>其它</option>
+            </select>
+          </label>
+          <label>
+            <span>位置 / 单位</span>
+            <input id="itemPlace" name="place" maxlength="40" placeholder="学院、校区、楼栋或地点" />
+          </label>
+          <label>
+            <span>标签</span>
+            <input id="itemTags" name="tags" maxlength="80" placeholder="认真, 幽默, 排队久" />
+          </label>
+          <label class="wide">
+            <span>图片</span>
+            <input id="itemImage" name="image" type="file" accept="image/*" />
+          </label>
+          <label class="wide">
+            <span>简介</span>
+            <textarea id="itemDescription" name="description" maxlength="160" rows="3" placeholder="一句话说明这个对象"></textarea>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="ghost-btn" type="button" id="resetItemForm">清空</button>
+          <button class="primary-btn" type="submit">提交</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
