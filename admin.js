@@ -1,53 +1,155 @@
-const STORAGE_KEY = "rate-anything-campus-v1";
-const SUBMISSION_STORAGE_KEY = "rate-anything-campus-submissions-v1";
+const api = createSupabaseRestClient(window.SDUT_SUPABASE);
+const ADMIN_SESSION_KEY = "sdut-rating-admin-session";
 
-let items = loadItems();
-let submissions = loadSubmissions();
+let session = loadSession();
+let submissions = [];
 
 const refs = {
+  loginPanel: document.querySelector("#loginPanel"),
+  adminPanel: document.querySelector("#adminPanel"),
+  loginForm: document.querySelector("#loginForm"),
+  logoutButton: document.querySelector("#logoutButton"),
+  adminEmail: document.querySelector("#adminEmail"),
   adminCount: document.querySelector("#adminCount"),
-  submissionList: document.querySelector("#submissionList")
+  submissionList: document.querySelector("#submissionList"),
+  toast: document.querySelector("#toast")
 };
 
+refs.loginForm.addEventListener("submit", handleLogin);
+refs.logoutButton.addEventListener("click", handleLogout);
 refs.submissionList.addEventListener("click", handleSubmissionAction);
-renderAdminPanel();
 
-function loadItems() {
+boot();
+
+function createSupabaseRestClient(config) {
+  async function request(path, options = {}, accessToken = "") {
+    const response = await fetch(`${config.url}${path}`, {
+      ...options,
+      headers: {
+        apikey: config.key,
+        Authorization: `Bearer ${accessToken || config.key}`,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers ?? {})
+      }
+    });
+
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || `Request failed: ${response.status}`);
+    }
+
+    if (response.status === 204) return null;
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  return {
+    signIn: (email, password) =>
+      request("/auth/v1/token?grant_type=password", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      }),
+    get: (path, accessToken) => request(path, {}, accessToken),
+    post: (path, body, accessToken) =>
+      request(path, { method: "POST", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }, accessToken),
+    patch: (path, body, accessToken) =>
+      request(path, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }, accessToken)
+  };
+}
+
+function boot() {
+  if (!session?.access_token) {
+    showLogin();
+    return;
+  }
+
+  showAdmin();
+  loadSubmissions();
+}
+
+function loadSession() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(saved) ? saved : [];
+    return JSON.parse(localStorage.getItem(ADMIN_SESSION_KEY));
   } catch {
-    return [];
+    return null;
   }
 }
 
-function saveItems() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+function saveSession(nextSession) {
+  session = nextSession;
+  localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(nextSession));
 }
 
-function loadSubmissions() {
+function clearSession() {
+  session = null;
+  localStorage.removeItem(ADMIN_SESSION_KEY);
+}
+
+function showLogin() {
+  refs.loginPanel.hidden = false;
+  refs.adminPanel.hidden = true;
+  refs.logoutButton.hidden = true;
+}
+
+function showAdmin() {
+  refs.loginPanel.hidden = true;
+  refs.adminPanel.hidden = false;
+  refs.logoutButton.hidden = false;
+  refs.adminEmail.textContent = session?.user?.email || "";
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const formData = new FormData(refs.loginForm);
+  const submitButton = refs.loginForm.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+
   try {
-    const saved = JSON.parse(localStorage.getItem(SUBMISSION_STORAGE_KEY));
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
+    const result = await api.signIn(String(formData.get("email")).trim(), String(formData.get("password")));
+    saveSession(result);
+    refs.loginForm.reset();
+    showAdmin();
+    await loadSubmissions();
+    showToast("已登录");
+  } catch (error) {
+    console.error(error);
+    showToast("登录失败，请检查邮箱和密码");
+  } finally {
+    submitButton.disabled = false;
   }
 }
 
-function saveSubmissions() {
-  localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(submissions));
+function handleLogout() {
+  clearSession();
+  submissions = [];
+  renderAdminPanel();
+  showLogin();
+}
+
+async function loadSubmissions() {
+  try {
+    submissions = await api.get(
+      "/rest/v1/teacher_submissions?select=id,name,category,place,tags,description,image_url,status,created_at&status=eq.pending&order=created_at.desc",
+      session.access_token
+    );
+    renderAdminPanel();
+  } catch (error) {
+    console.error(error);
+    clearSession();
+    showLogin();
+    showToast("后台登录已过期，请重新登录");
+  }
 }
 
 function renderAdminPanel() {
-  const pendingSubmissions = submissions.filter((submission) => submission.status === "pending");
-  refs.adminCount.textContent = `${pendingSubmissions.length} 条`;
+  refs.adminCount.textContent = `${submissions.length} 条`;
 
-  if (!pendingSubmissions.length) {
+  if (!submissions.length) {
     refs.submissionList.innerHTML = `<div class="empty-state"><strong>暂无收录建议</strong><p>首页提交的新内容会出现在这里。</p></div>`;
     return;
   }
 
-  refs.submissionList.innerHTML = pendingSubmissions
+  refs.submissionList.innerHTML = submissions
     .map(
       (submission) => `
         <article class="submission-card" data-id="${submission.id}">
@@ -68,7 +170,7 @@ function renderAdminPanel() {
     .join("");
 }
 
-function handleSubmissionAction(event) {
+async function handleSubmissionAction(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
 
@@ -76,39 +178,60 @@ function handleSubmissionAction(event) {
   const submission = submissions.find((entry) => entry.id === card?.dataset.id);
   if (!submission) return;
 
-  if (button.dataset.action === "approve") {
-    items = [
-      {
-        id: crypto.randomUUID(),
-        name: submission.name,
-        category: submission.category,
-        place: submission.place,
-        tags: submission.tags,
-        description: submission.description,
-        image: submission.image,
-        createdAt: new Date().toISOString(),
-        reviews: []
-      },
-      ...items
-    ];
-    submission.status = "approved";
-    saveItems();
-  } else {
-    submission.status = "rejected";
-  }
+  button.disabled = true;
 
-  saveSubmissions();
-  renderAdminPanel();
+  try {
+    if (button.dataset.action === "approve") {
+      await api.post(
+        "/rest/v1/teachers",
+        {
+          name: submission.name,
+          category: submission.category,
+          place: submission.place,
+          tags: submission.tags || [],
+          description: submission.description,
+          image_url: submission.image_url
+        },
+        session.access_token
+      );
+      await markSubmission(submission.id, "approved");
+      showToast("已收录到首页");
+    } else {
+      await markSubmission(submission.id, "rejected");
+      showToast("已忽略");
+    }
+
+    submissions = submissions.filter((entry) => entry.id !== submission.id);
+    renderAdminPanel();
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    showToast("操作失败，请重新登录后再试");
+  }
+}
+
+async function markSubmission(id, status) {
+  const query = `/rest/v1/teacher_submissions?id=eq.${encodeURIComponent(id)}`;
+  return api.patch(query, { status, reviewed_at: new Date().toISOString() }, session.access_token);
 }
 
 function renderImageOrInitial(item) {
-  if (item.image) return `<img src="${item.image}" alt="${escapeHtml(item.name)}" />`;
+  if (item.image_url) return `<img src="${item.image_url}" alt="${escapeHtml(item.name)}" />`;
   return `<span>${escapeHtml(item.name.slice(0, 1) || "?")}</span>`;
 }
 
 function renderTags(tags = []) {
   if (!tags.length) return `<span>无标签</span>`;
   return tags.slice(0, 4).map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
+}
+
+function showToast(message) {
+  refs.toast.textContent = message;
+  refs.toast.hidden = false;
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => {
+    refs.toast.hidden = true;
+  }, 2600);
 }
 
 function escapeHtml(value) {

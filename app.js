@@ -1,9 +1,8 @@
-const STORAGE_KEY = "rate-anything-campus-v1";
-const SUBMISSION_STORAGE_KEY = "rate-anything-campus-submissions-v1";
+const api = createSupabaseRestClient(window.SDUT_SUPABASE);
 
 const fallbackItems = [
   {
-    id: crypto.randomUUID(),
+    id: "demo-math",
     name: "高数张老师",
     category: "老师",
     place: "理学院",
@@ -14,10 +13,11 @@ const fallbackItems = [
     reviews: [
       { score: 5, text: "课堂节奏稳，复习资料很实用。", createdAt: "2026-07-03T10:20:00.000Z" },
       { score: 4, text: "作业不算少，但批改反馈及时。", createdAt: "2026-07-05T15:10:00.000Z" }
-    ]
+    ],
+    demo: true
   },
   {
-    id: crypto.randomUUID(),
+    id: "demo-food",
     name: "二食堂麻辣烫",
     category: "食堂",
     place: "东区二食堂",
@@ -25,12 +25,11 @@ const fallbackItems = [
     description: "晚饭高峰人很多，口味稳定，青菜和豆制品选择多。",
     image: "",
     createdAt: "2026-07-02T12:30:00.000Z",
-    reviews: [
-      { score: 4, text: "汤底比想象中清爽，价格还行。", createdAt: "2026-07-04T18:00:00.000Z" }
-    ]
+    reviews: [{ score: 4, text: "汤底比想象中清爽，价格还行。", createdAt: "2026-07-04T18:00:00.000Z" }],
+    demo: true
   },
   {
-    id: crypto.randomUUID(),
+    id: "demo-network",
     name: "校园网报修",
     category: "服务",
     place: "信息中心",
@@ -38,15 +37,13 @@ const fallbackItems = [
     description: "线上提交后通常半天内有人联系，宿舍断网时很有用。",
     image: "",
     createdAt: "2026-07-04T08:45:00.000Z",
-    reviews: [
-      { score: 5, text: "晚上提交，第二天上午就解决了。", createdAt: "2026-07-06T11:30:00.000Z" }
-    ]
+    reviews: [{ score: 5, text: "晚上提交，第二天上午就解决了。", createdAt: "2026-07-06T11:30:00.000Z" }],
+    demo: true
   }
 ];
 
-let items = loadItems();
-let submissions = loadSubmissions();
-let selectedId = items[0]?.id ?? null;
+let items = [];
+let selectedId = null;
 
 const refs = {
   grid: document.querySelector("#itemGrid"),
@@ -75,32 +72,81 @@ refs.closeDialog.addEventListener("click", () => refs.dialog.close());
 refs.resetForm.addEventListener("click", () => refs.form.reset());
 refs.form.addEventListener("submit", handleAddItem);
 
-render();
+loadItems();
 
-function loadItems() {
+async function loadItems() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(saved) && saved.length ? saved : fallbackItems;
-  } catch {
-    return fallbackItems;
+    const rows = await api.get(
+      "/rest/v1/teachers?select=id,name,category,place,tags,description,image_url,created_at,reviews(id,score,content,status,created_at)&order=created_at.desc"
+    );
+    items = rows.map(fromTeacherRow);
+    if (!items.length) items = fallbackItems;
+  } catch (error) {
+    console.error(error);
+    items = fallbackItems;
+    showToast("数据库连接暂时不可用，正在显示示例内容");
   }
+
+  selectedId = items[0]?.id ?? null;
+  render();
 }
 
-function saveItems() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-}
+function createSupabaseRestClient(config) {
+  const baseHeaders = {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`
+  };
 
-function loadSubmissions() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SUBMISSION_STORAGE_KEY));
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
+  async function request(path, options = {}) {
+    const response = await fetch(`${config.url}${path}`, {
+      ...options,
+      headers: {
+        ...baseHeaders,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers ?? {})
+      }
+    });
+
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || `Request failed: ${response.status}`);
+    }
+
+    if (response.status === 204) return null;
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
   }
+
+  return {
+    get: (path) => request(path),
+    post: (path, body, options = {}) =>
+      request(path, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { Prefer: options.minimal ? "return=minimal" : "return=representation" }
+      })
+  };
 }
 
-function saveSubmissions() {
-  localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(submissions));
+function fromTeacherRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    place: row.place || "",
+    tags: row.tags || [],
+    description: row.description || "",
+    image: row.image_url || "",
+    createdAt: row.created_at,
+    reviews: (row.reviews || [])
+      .filter((review) => review.status !== "hidden")
+      .map((review) => ({
+        id: review.id,
+        score: review.score,
+        text: review.content,
+        createdAt: review.created_at
+      }))
+  };
 }
 
 function getAverage(item) {
@@ -198,7 +244,7 @@ function renderItemCard(item, index) {
 function renderDetail() {
   const item = items.find((entry) => entry.id === selectedId);
   if (!item) {
-    refs.detail.innerHTML = `<div class="empty-state"><strong>还没有对象</strong><p>点击右上角新增。</p></div>`;
+    refs.detail.innerHTML = `<div class="empty-state"><strong>还没有对象</strong><p>点击右上角提交一个收录建议。</p></div>`;
     return;
   }
 
@@ -219,6 +265,22 @@ function renderDetail() {
     </div>
     <p class="description">${escapeHtml(item.description || "暂无简介")}</p>
     <div class="tags">${renderTags(item.tags)}</div>
+    ${
+      item.demo
+        ? `<div class="review-card"><p class="review-text">这是示例内容。你收录真实对象后，同学就可以在这里提交评价。</p></div>`
+        : renderReviewForm(item)
+    }
+    <div class="review-list">
+      ${renderReviews(item)}
+    </div>
+  `;
+
+  const form = refs.detail.querySelector(".review-form");
+  if (form) form.addEventListener("submit", handleAddReview);
+}
+
+function renderReviewForm(item) {
+  return `
     <form class="review-form" data-id="${item.id}">
       <label>
         <span>打分</span>
@@ -241,12 +303,7 @@ function renderDetail() {
       </label>
       <button class="primary-btn" type="submit">提交评价</button>
     </form>
-    <div class="review-list">
-      ${renderReviews(item)}
-    </div>
   `;
-
-  refs.detail.querySelector(".review-form").addEventListener("submit", handleAddReview);
 }
 
 function renderReviews(item) {
@@ -295,51 +352,78 @@ function renderStars(score) {
 
 async function handleAddItem(event) {
   event.preventDefault();
-  const formData = new FormData(refs.form);
-  const imageFile = formData.get("image");
-  const image = imageFile && imageFile.size ? await fileToDataUrl(imageFile) : "";
-  const tags = String(formData.get("tags") || "")
-    .split(/[,，]/)
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  const submitButton = refs.form.querySelector("button[type='submit']");
+  submitButton.disabled = true;
 
-  const submission = {
-    id: crypto.randomUUID(),
-    name: String(formData.get("name")).trim(),
-    category: String(formData.get("category")),
-    place: String(formData.get("place") || "").trim(),
-    tags,
-    description: String(formData.get("description") || "").trim(),
-    image,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-    submitter: "匿名同学",
-    reviews: []
-  };
+  try {
+    const formData = new FormData(refs.form);
+    const imageFile = formData.get("image");
+    const image = imageFile && imageFile.size ? await fileToDataUrl(imageFile) : "";
+    const tags = String(formData.get("tags") || "")
+      .split(/[,，]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean);
 
-  submissions = [submission, ...submissions];
-  saveSubmissions();
-  refs.form.reset();
-  refs.dialog.close();
-  showToast("已收到你的收录建议");
-  render();
+    await api.post(
+      "/rest/v1/teacher_submissions",
+      {
+        name: String(formData.get("name")).trim(),
+        category: String(formData.get("category")),
+        place: String(formData.get("place") || "").trim(),
+        tags,
+        description: String(formData.get("description") || "").trim(),
+        image_url: image,
+        status: "pending"
+      },
+      { minimal: true }
+    );
+
+    refs.form.reset();
+    refs.dialog.close();
+    showToast("已收到你的收录建议");
+  } catch (error) {
+    console.error(error);
+    showToast("提交失败，请稍后再试");
+  } finally {
+    submitButton.disabled = false;
+  }
 }
 
-function handleAddReview(event) {
+async function handleAddReview(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const item = items.find((entry) => entry.id === form.dataset.id);
   if (!item) return;
 
-  const formData = new FormData(form);
-  item.reviews.push({
-    score: Number(formData.get("score")),
-    text: String(formData.get("text")).trim(),
-    createdAt: new Date().toISOString()
-  });
+  const submitButton = form.querySelector("button[type='submit']");
+  submitButton.disabled = true;
 
-  saveItems();
-  render();
+  try {
+    const formData = new FormData(form);
+    const review = {
+      teacher_id: item.id,
+      score: Number(formData.get("score")),
+      content: String(formData.get("text")).trim(),
+      status: "published"
+    };
+
+    const [savedReview] = await api.post("/rest/v1/reviews", review);
+    item.reviews.push({
+      id: savedReview.id,
+      score: savedReview.score,
+      text: savedReview.content,
+      createdAt: savedReview.created_at
+    });
+
+    form.reset();
+    showToast("评价已提交");
+    render();
+  } catch (error) {
+    console.error(error);
+    showToast("评价提交失败，请稍后再试");
+  } finally {
+    submitButton.disabled = false;
+  }
 }
 
 function fileToDataUrl(file) {

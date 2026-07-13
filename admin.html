@@ -17,9 +17,30 @@
           </div>
         </div>
         <a class="ghost-link" href="index.html">返回首页</a>
+        <button class="ghost-btn" id="logoutButton" type="button" hidden>退出登录</button>
       </header>
 
-      <section class="admin-panel" aria-label="收录建议">
+      <section class="admin-panel" id="loginPanel" aria-label="后台登录">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Private console</p>
+            <h2>管理员登录</h2>
+          </div>
+        </div>
+        <form class="login-form" id="loginForm">
+          <label>
+            <span>邮箱</span>
+            <input name="email" type="email" autocomplete="email" required placeholder="你的管理员邮箱" />
+          </label>
+          <label>
+            <span>密码</span>
+            <input name="password" type="password" autocomplete="current-password" required placeholder="Supabase 里创建的密码" />
+          </label>
+          <button class="primary-btn" type="submit">登录</button>
+        </form>
+      </section>
+
+      <section class="admin-panel" id="adminPanel" aria-label="收录建议" hidden>
         <div class="section-head">
           <div>
             <p class="eyebrow">Suggestions</p>
@@ -27,11 +48,14 @@
           </div>
           <span id="adminCount">0 条</span>
         </div>
-        <p class="panel-note">这个页面以后接入登录后，只对你开放。公开首页不会显示这些后台操作。</p>
+        <p class="panel-note">当前登录：<strong id="adminEmail"></strong></p>
         <div class="submission-list" id="submissionList"></div>
       </section>
     </main>
 
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="supabase-config.js"></script>
     <script src="admin.js"></script>
   </body>
 </html>

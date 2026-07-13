@@ -45,6 +45,25 @@ create table if not exists public.reviews (
   created_at timestamptz not null default now()
 );
 
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, email, role)
+  values (new.id, new.email, 'user')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -103,16 +122,16 @@ for delete
 using (public.is_admin());
 
 drop policy if exists "submissions_insert_auth" on public.teacher_submissions;
-create policy "submissions_insert_auth"
+create policy "submissions_insert_public"
 on public.teacher_submissions
 for insert
-with check (auth.uid() = created_by);
+with check (status = 'pending');
 
 drop policy if exists "submissions_read_owner_or_admin" on public.teacher_submissions;
-create policy "submissions_read_owner_or_admin"
+create policy "submissions_read_admin"
 on public.teacher_submissions
 for select
-using (auth.uid() = created_by or public.is_admin());
+using (public.is_admin());
 
 drop policy if exists "submissions_update_admin" on public.teacher_submissions;
 create policy "submissions_update_admin"
@@ -128,10 +147,10 @@ for select
 using (status = 'published' or public.is_admin());
 
 drop policy if exists "reviews_insert_auth" on public.reviews;
-create policy "reviews_insert_auth"
+create policy "reviews_insert_public"
 on public.reviews
 for insert
-with check (auth.uid() = user_id);
+with check (status = 'published');
 
 drop policy if exists "reviews_update_admin" on public.reviews;
 create policy "reviews_update_admin"
@@ -145,4 +164,3 @@ create policy "reviews_delete_admin"
 on public.reviews
 for delete
 using (public.is_admin());
-

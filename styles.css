@@ -261,6 +261,13 @@ textarea:focus {
   margin-top: 14px;
 }
 
+.login-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  margin-top: 16px;
+}
+
 .submission-card {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr) auto;
