@@ -23,6 +23,7 @@ refs.loginForm.addEventListener("submit", handleLogin);
 refs.logoutButton.addEventListener("click", handleLogout);
 refs.submissionList.addEventListener("click", handleSubmissionAction);
 refs.publishedList.addEventListener("click", handlePublishedAction);
+refs.publishedList.addEventListener("change", handlePublishedAction);
 
 boot();
 
@@ -70,7 +71,7 @@ function boot() {
   }
 
   showAdmin();
-  loadSubmissions();
+  loadAdminData();
 }
 
 function loadSession() {
@@ -158,7 +159,7 @@ async function loadSubmissions() {
 async function loadPublishedItems() {
   try {
     publishedItems = await api.get(
-      "/rest/v1/teachers?select=id,name,category,place,tags,description,image_url,created_at&order=created_at.desc",
+      "/rest/v1/teachers?select=id,name,category,place,tags,description,image_url,created_at,reviews(id,score,content,status,created_at)&order=created_at.desc",
       session.access_token
     );
     renderPublishedPanel();
@@ -212,9 +213,18 @@ function renderPublishedPanel() {
           <div class="card-media">${renderImageOrInitial(item)}</div>
           <div>
             <h3>${escapeHtml(item.name)}</h3>
-            <p class="meta">${escapeHtml(item.place || "未填写位置")} · ${escapeHtml(item.category)}</p>
+            <p class="meta">${escapeHtml(item.place || "未填写位置")}</p>
             <p class="description">${escapeHtml(item.description || "暂无简介")}</p>
             <div class="tags">${renderTags(item.tags)}</div>
+            <label class="category-edit">
+              <span>分类</span>
+              <select data-action="category" data-id="${item.id}">
+                ${renderCategoryOptions(item.category)}
+              </select>
+            </label>
+            <div class="admin-review-list">
+              ${renderAdminReviews(item)}
+            </div>
           </div>
           <div class="submission-actions">
             <button class="danger-btn" type="button" data-action="delete">删除</button>
@@ -267,6 +277,18 @@ async function handleSubmissionAction(event) {
 }
 
 async function handlePublishedAction(event) {
+  const categorySelect = event.target.closest("select[data-action='category']");
+  if (categorySelect) {
+    await handleCategoryChange(categorySelect);
+    return;
+  }
+
+  const reviewButton = event.target.closest("button[data-action='delete-review']");
+  if (reviewButton) {
+    await handleReviewDelete(reviewButton);
+    return;
+  }
+
   const button = event.target.closest("button[data-action='delete']");
   if (!button) return;
 
@@ -291,9 +313,87 @@ async function handlePublishedAction(event) {
   }
 }
 
+async function handleCategoryChange(select) {
+  const item = publishedItems.find((entry) => entry.id === select.dataset.id);
+  if (!item) return;
+
+  const oldCategory = item.category;
+  const nextCategory = select.value;
+  select.disabled = true;
+
+  try {
+    await api.patch(
+      `/rest/v1/teachers?id=eq.${encodeURIComponent(item.id)}`,
+      { category: nextCategory },
+      session.access_token
+    );
+    item.category = nextCategory;
+    showToast("分类已更新");
+  } catch (error) {
+    console.error(error);
+    select.value = oldCategory;
+    showToast("分类修改失败，请重新登录后再试");
+  } finally {
+    select.disabled = false;
+  }
+}
+
+async function handleReviewDelete(button) {
+  const itemCard = button.closest(".submission-card");
+  const item = publishedItems.find((entry) => entry.id === itemCard?.dataset.id);
+  if (!item) return;
+
+  const reviewId = button.dataset.reviewId;
+  const review = (item.reviews || []).find((entry) => entry.id === reviewId);
+  if (!review) return;
+
+  const ok = window.confirm("确定删除这条评价吗？");
+  if (!ok) return;
+
+  button.disabled = true;
+
+  try {
+    await api.delete(`/rest/v1/reviews?id=eq.${encodeURIComponent(reviewId)}`, session.access_token);
+    item.reviews = item.reviews.filter((entry) => entry.id !== reviewId);
+    renderPublishedPanel();
+    showToast("评价已删除");
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    showToast("评价删除失败，请重新登录后再试");
+  }
+}
+
 async function markSubmission(id, status) {
   const query = `/rest/v1/teacher_submissions?id=eq.${encodeURIComponent(id)}`;
   return api.patch(query, { status, reviewed_at: new Date().toISOString() }, session.access_token);
+}
+
+function renderCategoryOptions(current) {
+  return ["老师", "课程", "食堂", "宿舍", "社团", "服务", "其它"]
+    .map((category) => `<option value="${category}" ${category === current ? "selected" : ""}>${category}</option>`)
+    .join("");
+}
+
+function renderAdminReviews(item) {
+  const reviews = (item.reviews || []).filter((review) => review.status !== "hidden");
+  if (!reviews.length) return `<div class="admin-review-empty">暂无评价</div>`;
+
+  return reviews
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .map(
+      (review) => `
+        <article class="admin-review-card">
+          <div>
+            <strong>${review.score} 分</strong>
+            <time>${new Date(review.created_at).toLocaleDateString("zh-CN")}</time>
+            <p>${escapeHtml(review.content || "")}</p>
+          </div>
+          <button class="danger-btn compact-btn" type="button" data-action="delete-review" data-review-id="${review.id}">删除评价</button>
+        </article>
+      `
+    )
+    .join("");
 }
 
 function renderImageOrInitial(item) {

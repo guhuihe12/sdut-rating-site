@@ -241,13 +241,6 @@ function render() {
   refs.empty.hidden = filtered.length > 0;
   refs.resultCount.textContent = `${filtered.length} 条`;
 
-  refs.grid.querySelectorAll(".item-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      selectedId = card.dataset.id;
-      render();
-    });
-  });
-
   renderStats();
   renderDetail();
 }
@@ -266,7 +259,7 @@ function renderItemCard(item, index) {
   const scoreWidth = Math.max(8, (average / 5) * 100);
   const latestReview = getLatestReview(item);
   return `
-    <button class="item-card${active}" type="button" data-id="${item.id}" aria-label="查看 ${escapeHtml(item.name)}">
+    <a class="item-card${active}" href="detail.html?id=${encodeURIComponent(item.id)}" data-id="${item.id}" aria-label="查看 ${escapeHtml(item.name)} 的全部评价">
       <div class="rank-mark">${index + 1}</div>
       <div class="card-media">
         ${renderImageOrInitial(item)}
@@ -287,10 +280,10 @@ function renderItemCard(item, index) {
         <div class="tags">${renderTags(item.tags)}</div>
         <div class="card-foot">
           <span>${item.reviews.length} 条评价</span>
-          <span class="stars">${renderStars(getAverage(item))}</span>
+          <span class="stars">查看详情</span>
         </div>
       </div>
-    </button>
+    </a>
   `;
 }
 
@@ -318,6 +311,7 @@ function renderDetail() {
     </div>
     <p class="description">${escapeHtml(item.description || "暂无简介")}</p>
     <div class="tags">${renderTags(item.tags)}</div>
+    ${item.demo ? "" : `<a class="ghost-link detail-open-link" href="detail.html?id=${encodeURIComponent(item.id)}">查看完整评价页</a>`}
     ${
       item.demo
         ? `<div class="review-card"><p class="review-text">这是示例内容。你收录真实对象后，同学就可以在这里提交评价。</p></div>`
@@ -457,10 +451,17 @@ async function handleAddReview(event) {
 
   try {
     const formData = new FormData(form);
+    const reviewText = String(formData.get("text")).trim();
+    const moderation = window.SDUT_MODERATION.validateReview(reviewText);
+    if (!moderation.ok) {
+      showToast("评价包含不合适词语，请修改后再提交");
+      return;
+    }
+
     const review = {
       teacher_id: item.id,
       score: Number(formData.get("score")),
-      content: String(formData.get("text")).trim(),
+      content: reviewText,
       status: "published"
     };
 
@@ -477,10 +478,16 @@ async function handleAddReview(event) {
     render();
   } catch (error) {
     console.error(error);
-    showToast("评价提交失败，请稍后再试");
+    showToast(getReviewErrorMessage(error));
   } finally {
     submitButton.disabled = false;
   }
+}
+
+function getReviewErrorMessage(error) {
+  const message = String(error?.message || "");
+  if (message.includes("sensitive")) return "评价包含不合适词语，请修改后再提交";
+  return "评价提交失败，请稍后再试";
 }
 
 function fileToDataUrl(file) {

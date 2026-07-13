@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>评价详情 - 山理工评分广场</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar" aria-label="详情页顶部">
+        <div class="brand">
+          <img src="assets/sdut-logo.png" alt="山东理工大学校徽" class="brand-art" />
+          <div>
+            <p class="eyebrow">Rating detail</p>
+            <h1>评价详情</h1>
+          </div>
+        </div>
+        <a class="ghost-link" href="index.html">返回首页</a>
+      </header>
+
+      <section class="full-detail" id="detailPage">
+        <div class="empty-state">
+          <strong>正在加载</strong>
+          <p>请稍等。</p>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="supabase-config.js"></script>
+    <script src="moderation.js"></script>
+    <script src="detail.js"></script>
+  </body>
+</html>

@@ -301,6 +301,56 @@ textarea:focus {
   min-width: 84px;
 }
 
+.category-edit {
+  max-width: 180px;
+  margin-top: 12px;
+}
+
+.admin-review-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-review-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: 8px;
+  background: #f4f8fc;
+}
+
+.admin-review-card strong {
+  color: var(--ink);
+}
+
+.admin-review-card time {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-review-card p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.admin-review-empty {
+  margin-top: 10px;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.compact-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
 .summary-row span {
   display: block;
   font-size: 30px;
@@ -378,6 +428,8 @@ textarea:focus {
   border-bottom: 1px solid #e6edf3;
   border-radius: 0;
   background: transparent;
+  color: inherit;
+  text-decoration: none;
   text-align: left;
   transition: background 160ms ease, transform 160ms ease;
 }
@@ -568,6 +620,73 @@ textarea:focus {
   font-size: 26px;
 }
 
+.detail-open-link {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.full-detail {
+  display: grid;
+  gap: 14px;
+}
+
+.detail-hero-page,
+.detail-review-section {
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.detail-hero-page {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.detail-page-media {
+  height: 100%;
+  min-height: 280px;
+  margin-bottom: 0;
+}
+
+.detail-page-copy {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+
+.detail-page-copy h2 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 52px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.detail-page-score {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.detail-page-score strong {
+  color: #e06c00;
+  font-size: 38px;
+  line-height: 1;
+}
+
+.detail-page-score span:not(.stars) {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.all-reviews {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
 .review-form {
   display: grid;
   gap: 10px;
@@ -753,6 +872,14 @@ textarea:focus {
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: 1fr;
+  }
+
+  .detail-hero-page {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-page-media {
+    min-height: 220px;
   }
 
   .content-layout {
