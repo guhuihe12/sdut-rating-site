@@ -634,6 +634,7 @@ textarea:focus {
 
 .primary-btn,
 .ghost-btn,
+.danger-btn,
 .icon-btn {
   min-height: 42px;
   border: 1px solid transparent;
@@ -669,6 +670,17 @@ textarea:focus {
   background: white;
   border-color: var(--line);
   color: var(--ink);
+}
+
+.danger-btn {
+  padding: 0 14px;
+  background: #fff1f1;
+  border-color: #f3c7c7;
+  color: #b42318;
+}
+
+.danger-btn:hover {
+  background: #fee4e2;
 }
 
 .icon-btn {

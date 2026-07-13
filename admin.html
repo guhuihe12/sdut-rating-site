@@ -51,6 +51,18 @@
         <p class="panel-note">当前登录：<strong id="adminEmail"></strong></p>
         <div class="submission-list" id="submissionList"></div>
       </section>
+
+      <section class="admin-panel" id="publishedPanel" aria-label="已收录内容" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Published</p>
+            <h2>已收录内容</h2>
+          </div>
+          <span id="publishedCount">0 条</span>
+        </div>
+        <p class="panel-note">删除后会从首页消失，对应评价也会一起删除。</p>
+        <div class="submission-list" id="publishedList"></div>
+      </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

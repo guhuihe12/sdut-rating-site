@@ -3,21 +3,26 @@ const ADMIN_SESSION_KEY = "sdut-rating-admin-session";
 
 let session = loadSession();
 let submissions = [];
+let publishedItems = [];
 
 const refs = {
   loginPanel: document.querySelector("#loginPanel"),
   adminPanel: document.querySelector("#adminPanel"),
+  publishedPanel: document.querySelector("#publishedPanel"),
   loginForm: document.querySelector("#loginForm"),
   logoutButton: document.querySelector("#logoutButton"),
   adminEmail: document.querySelector("#adminEmail"),
   adminCount: document.querySelector("#adminCount"),
   submissionList: document.querySelector("#submissionList"),
+  publishedCount: document.querySelector("#publishedCount"),
+  publishedList: document.querySelector("#publishedList"),
   toast: document.querySelector("#toast")
 };
 
 refs.loginForm.addEventListener("submit", handleLogin);
 refs.logoutButton.addEventListener("click", handleLogout);
 refs.submissionList.addEventListener("click", handleSubmissionAction);
+refs.publishedList.addEventListener("click", handlePublishedAction);
 
 boot();
 
@@ -53,7 +58,8 @@ function createSupabaseRestClient(config) {
     post: (path, body, accessToken) =>
       request(path, { method: "POST", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }, accessToken),
     patch: (path, body, accessToken) =>
-      request(path, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }, accessToken)
+      request(path, { method: "PATCH", body: JSON.stringify(body), headers: { Prefer: "return=representation" } }, accessToken),
+    delete: (path, accessToken) => request(path, { method: "DELETE", headers: { Prefer: "return=minimal" } }, accessToken)
   };
 }
 
@@ -88,12 +94,14 @@ function clearSession() {
 function showLogin() {
   refs.loginPanel.hidden = false;
   refs.adminPanel.hidden = true;
+  refs.publishedPanel.hidden = true;
   refs.logoutButton.hidden = true;
 }
 
 function showAdmin() {
   refs.loginPanel.hidden = true;
   refs.adminPanel.hidden = false;
+  refs.publishedPanel.hidden = false;
   refs.logoutButton.hidden = false;
   refs.adminEmail.textContent = session?.user?.email || "";
 }
@@ -109,7 +117,7 @@ async function handleLogin(event) {
     saveSession(result);
     refs.loginForm.reset();
     showAdmin();
-    await loadSubmissions();
+    await loadAdminData();
     showToast("已登录");
   } catch (error) {
     console.error(error);
@@ -122,8 +130,14 @@ async function handleLogin(event) {
 function handleLogout() {
   clearSession();
   submissions = [];
+  publishedItems = [];
   renderAdminPanel();
+  renderPublishedPanel();
   showLogin();
+}
+
+async function loadAdminData() {
+  await Promise.all([loadSubmissions(), loadPublishedItems()]);
 }
 
 async function loadSubmissions() {
@@ -138,6 +152,19 @@ async function loadSubmissions() {
     clearSession();
     showLogin();
     showToast("后台登录已过期，请重新登录");
+  }
+}
+
+async function loadPublishedItems() {
+  try {
+    publishedItems = await api.get(
+      "/rest/v1/teachers?select=id,name,category,place,tags,description,image_url,created_at&order=created_at.desc",
+      session.access_token
+    );
+    renderPublishedPanel();
+  } catch (error) {
+    console.error(error);
+    showToast("已收录内容加载失败");
   }
 }
 
@@ -170,6 +197,34 @@ function renderAdminPanel() {
     .join("");
 }
 
+function renderPublishedPanel() {
+  refs.publishedCount.textContent = `${publishedItems.length} 条`;
+
+  if (!publishedItems.length) {
+    refs.publishedList.innerHTML = `<div class="empty-state"><strong>暂无已收录内容</strong><p>收录建议通过后会出现在这里。</p></div>`;
+    return;
+  }
+
+  refs.publishedList.innerHTML = publishedItems
+    .map(
+      (item) => `
+        <article class="submission-card" data-id="${item.id}">
+          <div class="card-media">${renderImageOrInitial(item)}</div>
+          <div>
+            <h3>${escapeHtml(item.name)}</h3>
+            <p class="meta">${escapeHtml(item.place || "未填写位置")} · ${escapeHtml(item.category)}</p>
+            <p class="description">${escapeHtml(item.description || "暂无简介")}</p>
+            <div class="tags">${renderTags(item.tags)}</div>
+          </div>
+          <div class="submission-actions">
+            <button class="danger-btn" type="button" data-action="delete">删除</button>
+          </div>
+        </article>
+      `
+    )
+    .join("");
+}
+
 async function handleSubmissionAction(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
@@ -195,6 +250,7 @@ async function handleSubmissionAction(event) {
         session.access_token
       );
       await markSubmission(submission.id, "approved");
+      await loadPublishedItems();
       showToast("已收录到首页");
     } else {
       await markSubmission(submission.id, "rejected");
@@ -207,6 +263,31 @@ async function handleSubmissionAction(event) {
     console.error(error);
     button.disabled = false;
     showToast("操作失败，请重新登录后再试");
+  }
+}
+
+async function handlePublishedAction(event) {
+  const button = event.target.closest("button[data-action='delete']");
+  if (!button) return;
+
+  const card = button.closest(".submission-card");
+  const item = publishedItems.find((entry) => entry.id === card?.dataset.id);
+  if (!item) return;
+
+  const ok = window.confirm(`确定删除“${item.name}”吗？删除后首页会看不到，对应评价也会一起删除。`);
+  if (!ok) return;
+
+  button.disabled = true;
+
+  try {
+    await api.delete(`/rest/v1/teachers?id=eq.${encodeURIComponent(item.id)}`, session.access_token);
+    publishedItems = publishedItems.filter((entry) => entry.id !== item.id);
+    renderPublishedPanel();
+    showToast("已删除");
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    showToast("删除失败，请重新登录后再试");
   }
 }
 
