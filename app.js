@@ -61,16 +61,34 @@ const refs = {
   openDialog: document.querySelector("#openAddDialog"),
   closeDialog: document.querySelector("#closeItemDialog"),
   form: document.querySelector("#itemForm"),
-  resetForm: document.querySelector("#resetItemForm")
+  resetForm: document.querySelector("#resetItemForm"),
+  itemName: document.querySelector("#itemName"),
+  itemCategory: document.querySelector("#itemCategory"),
+  itemPlace: document.querySelector("#itemPlace"),
+  itemDescription: document.querySelector("#itemDescription"),
+  categoryHint: document.querySelector("#categoryHint")
 };
+
+let categoryManuallyChanged = false;
+let isAutoSettingCategory = false;
 
 refs.search.addEventListener("input", render);
 refs.category.addEventListener("change", render);
 refs.sort.addEventListener("change", render);
 refs.openDialog.addEventListener("click", () => refs.dialog.showModal());
 refs.closeDialog.addEventListener("click", () => refs.dialog.close());
-refs.resetForm.addEventListener("click", () => refs.form.reset());
+refs.resetForm.addEventListener("click", () => {
+  refs.form.reset();
+  categoryManuallyChanged = false;
+  updateAutoCategory();
+});
 refs.form.addEventListener("submit", handleAddItem);
+refs.itemCategory.addEventListener("change", () => {
+  if (!isAutoSettingCategory) categoryManuallyChanged = true;
+});
+[refs.itemName, refs.itemPlace, refs.itemDescription].forEach((input) => {
+  input.addEventListener("input", updateAutoCategory);
+});
 
 loadItems();
 
@@ -147,6 +165,41 @@ function fromTeacherRow(row) {
         createdAt: review.created_at
       }))
   };
+}
+
+function updateAutoCategory() {
+  if (categoryManuallyChanged) {
+    refs.categoryHint.textContent = "已按手动选择保存";
+    return;
+  }
+
+  const detected = detectCategory({
+    name: refs.itemName.value,
+    place: refs.itemPlace.value,
+    description: refs.itemDescription.value
+  });
+
+  isAutoSettingCategory = true;
+  refs.itemCategory.value = detected;
+  isAutoSettingCategory = false;
+  refs.categoryHint.textContent = `已自动识别为：${detected}`;
+}
+
+function detectCategory({ name = "", place = "", description = "" }) {
+  const text = `${name} ${place} ${description}`.toLowerCase();
+  const rules = [
+    ["食堂", ["食堂", "餐厅", "麻辣烫", "米线", "盖饭", "炒饭", "面馆", "窗口", "饭菜", "早餐", "午饭", "晚饭"]],
+    ["宿舍", ["宿舍", "寝室", "公寓", "洗衣房", "热水", "门禁", "宿管"]],
+    ["社团", ["社团", "协会", "学生会", "部门", "招新", "活动", "组织"]],
+    ["服务", ["校园网", "报修", "教务", "图书馆", "快递", "校医院", "后勤", "浴室", "打印", "办事", "服务"]],
+    ["课程", ["课程", "上课", "实验", "高数", "线代", "英语", "物理", "思政", "体育", "程序设计", "计算机", "选修", "必修"]],
+    ["老师", ["老师", "教授", "讲师", "导师", "辅导员", "院长", "教师"]]
+  ];
+
+  const matched = rules.find(([, words]) => words.some((word) => text.includes(word)));
+  if (matched) return matched[0];
+  if (/^[\u4e00-\u9fa5]{2,4}(老师|教授|讲师)$/.test(name.trim())) return "老师";
+  return "其它";
 }
 
 function getAverage(item) {
@@ -368,7 +421,11 @@ async function handleAddItem(event) {
       "/rest/v1/teacher_submissions",
       {
         name: String(formData.get("name")).trim(),
-        category: String(formData.get("category")),
+        category: String(formData.get("category") || detectCategory({
+          name: formData.get("name"),
+          place: formData.get("place"),
+          description: formData.get("description")
+        })),
         place: String(formData.get("place") || "").trim(),
         tags,
         description: String(formData.get("description") || "").trim(),
